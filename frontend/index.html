@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather App</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #1e1e1e;
+      color: white;
+      text-align: center;
+      padding-top: 40px;
+      transition: background 0.8s ease, color 0.5s ease;
+    }
+
+    .container { width: 420px; margin: auto; }
+
+    input {
+      width: 65%;
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 10px 15px;
+      font-size: 16px;
+      background: #3498db;
+      border: none;
+      color: white;
+      cursor: pointer;
+      margin-left: 5px;
+      border-radius: 6px;
+    }
+
+    .error {
+      color: #ff6b6b;
+      margin-top: 10px;
+      height: 20px;
+    }
+
+    .weather-box { margin-top: 20px; }
+    .temp { font-size: 48px; font-weight: bold; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Weather App</h1>
+
+    <input type="text" id="cityInput" placeholder="Enter city..." />
+    <button id="searchBtn">Find Weather</button>
+
+    <p id="error" class="error"></p>
+
+    <div id="weather" class="weather-box" style="display: none;">
+      <h2 id="cityName"></h2>
+      <div class="temp" id="temperature"></div>
+      <div id="description"></div>
+      <div id="details"></div>
+    </div>
+
+    <canvas id="forecastChart"></canvas>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    const backend = "http://127.0.0.1:8000/api/weather";
+    let chart;
+
+    document.getElementById("searchBtn").addEventListener("click", () => {
+      const city = document.getElementById("cityInput").value.trim();
+      if (!city) {
+        showError("⚠️ Enter a city first.");
+        return;
+      }
+      fetchWeather(city);
+    });
+
+    function showError(msg) {
+      document.getElementById("error").textContent = msg;
+      document.getElementById("weather").style.display = "none";
+    }
+
+    async function fetchWeather(city) {
+      try {
+        const res = await fetch(`${backend}?city=${encodeURIComponent(city)}&units=imperial&nocache=true`);
+        if (!res.ok) return showError("❌ City not found or API rejected request.");
+
+        const data = await res.json();
+        displayWeather(data);
+
+      } catch {
+        showError("❌ Could not connect to server.");
+      }
+    }
+
+    function applyTheme(temp, main) {
+      if (main.includes("Thunderstorm") || main.includes("Rain")) {
+        document.body.style.background = "linear-gradient(#0a2342, #193559)";
+      }
+      else if (main.includes("Snow")) {
+        document.body.style.background = "linear-gradient(#dfefff, #88bfff)";
+        document.body.style.color = "#001a33";
+      }
+      else if (main.includes("Cloud")) {
+        document.body.style.background = "linear-gradient(#757f9a, #d7dde8)";
+        document.body.style.color = "#222";
+      }
+      else if (temp > 85) {
+        document.body.style.background = "linear-gradient(#ff8c42, #ff3c3c)";
+      }
+      else if (temp < 50) {
+        document.body.style.background = "linear-gradient(#2b5876, #4e4376)";
+      }
+      else {
+        // Clear / normal
+        document.body.style.background = "linear-gradient(#56ccf2, #2f80ed)";
+      }
+    }
+
+    function displayWeather(data) {
+      document.getElementById("error").textContent = "";
+      document.getElementById("weather").style.display = "block";
+
+      const cur = data.current;
+      const temp = Math.round(cur.temp);
+      const main = cur.main || cur.description;
+
+      // Change theme by weather
+      applyTheme(temp, main);
+
+      document.getElementById("cityName").textContent = `${cur.city}, ${cur.country}`;
+      document.getElementById("temperature").textContent = `${temp}°F`;
+      document.getElementById("description").textContent = cur.description;
+      document.getElementById("details").textContent =
+        `Feels like: ${Math.round(cur.feels_like)}°F | Humidity: ${cur.humidity}%`;
+
+      const labels = data.forecast.map(f => new Date(f.dt * 1000).toLocaleTimeString([], { hour: '2-digit' }));
+      const temps = data.forecast.map(f => Math.round(f.temp));
+
+      const ctx = document.getElementById("forecastChart").getContext("2d");
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{ label: "Temp (°F)", data: temps }]
+        },
+        options: { responsive: true }
+      });
+    }
+  </script>
+</body>
+</html>
